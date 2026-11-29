@@ -53,6 +53,7 @@ public class TelaPrincipalQuiz extends JFrame {
         abas.addTab("1. Jogadores", criarPainelJogadores());
         abas.addTab("2. Questões", criarPainelQuestoes());
         abas.addTab("3. Ranking e Partidas (JOIN / Transação)", criarPainelPartidas());
+        abas.addTab("4. Jogar Quiz", criarPainelJogar());
 
         add(abas);
         atualizarTudo();
@@ -399,10 +400,12 @@ public class TelaPrincipalQuiz extends JFrame {
             // 1. Atualiza Jogadores e ComboBox
             modelJogadores.setRowCount(0);
             cbJogadoresPartida.removeAllItems();
+            cbJogadorQuiz.removeAllItems();
             List<Jogador> jogadores = jogadorDAO.listarTodos();
             for (Jogador j : jogadores) {
                 modelJogadores.addRow(new Object[]{j.getId(), j.getNome(), j.getApelido()});
                 cbJogadoresPartida.addItem(j);
+                cbJogadorQuiz.addItem(j);
             }
 
             // 2. Atualiza Questões (mostrando Polimorfismo no calcularPontuacao!)
@@ -426,5 +429,111 @@ public class TelaPrincipalQuiz extends JFrame {
         } catch (RegraQuizException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Aviso de Conexão", JOptionPane.WARNING_MESSAGE);
         }
+    }
+    
+    // ==================== ABA 4: JOGAR QUIZ ====================
+    private JPanel criarPainelJogar() {
+        JPanel painel = new JPanel(new BorderLayout(10, 10));
+        painel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JPanel topo = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        cbJogadorQuiz = new JComboBox<>();
+        JButton btnIniciar = new JButton("Iniciar Nova Partida");
+        lblStatusQuiz = new JLabel("Selecione um jogador e clique em Iniciar.");
+
+        topo.add(new JLabel("Jogador:"));
+        topo.add(cbJogadorQuiz);
+        topo.add(btnIniciar);
+        topo.add(lblStatusQuiz);
+
+        txtAreaPergunta = new JTextArea(10, 50);
+        txtAreaPergunta.setEditable(false);
+        txtAreaPergunta.setLineWrap(true);
+        txtAreaPergunta.setWrapStyleWord(true);
+        txtAreaPergunta.setFont(new Font("SansSerif", Font.PLAIN, 16));
+
+        JPanel rodape = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        txtRespostaQuiz = new JTextField(15);
+        btnResponderQuiz = new JButton("Responder");
+        btnResponderQuiz.setEnabled(false);
+
+        rodape.add(new JLabel("Sua resposta (A, B, C ou V, F):"));
+        rodape.add(txtRespostaQuiz);
+        rodape.add(btnResponderQuiz);
+
+        btnIniciar.addActionListener(e -> {
+            Jogador jog = (Jogador) cbJogadorQuiz.getSelectedItem();
+            List<Questao> questoes = questaoDAO.listarTodos();
+
+            if (jog == null) {
+                JOptionPane.showMessageDialog(this, "Cadastre um jogador primeiro!");
+                return;
+            }
+            if (questoes.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Cadastre pelo menos uma questão na Aba 2!");
+                return;
+            }
+
+            partidaAtual = new Partida(null, jog);
+            for (Questao q : questoes) {
+                partidaAtual.adicionarQuestao(q);
+            }
+            indiceQuestaoAtual = 0;
+            btnResponderQuiz.setEnabled(true);
+            exibirQuestaoAtual();
+        });
+
+        btnResponderQuiz.addActionListener(e -> {
+            if (partidaAtual == null) return;
+
+            Questao q = partidaAtual.getQuestoes().get(indiceQuestaoAtual);
+            String resp = txtRespostaQuiz.getText();
+
+            if (q.verificarResposta(resp)) {
+                int pts = q.calcularPontuacao(); // Polimorfismo!
+                partidaAtual.registrarPontos(pts);
+                JOptionPane.showMessageDialog(this, "Acertou! +" + pts + " pontos.");
+            } else {
+                JOptionPane.showMessageDialog(this, "Errou!");
+            }
+
+            txtRespostaQuiz.setText("");
+            indiceQuestaoAtual++;
+
+            if (indiceQuestaoAtual < partidaAtual.getQuestoes().size()) {
+                exibirQuestaoAtual();
+            } else {
+                btnResponderQuiz.setEnabled(false);
+                partidaDAO.inserir(partidaAtual);
+                JOptionPane.showMessageDialog(this, "Fim de jogo!\n" + partidaAtual.gerarResumoAvaliacao() + "\nSalvo no Ranking!");
+                txtAreaPergunta.setText("Partida finalizada! Confira o Ranking na Aba 3.");
+                lblStatusQuiz.setText("Partida encerrada.");
+                atualizarTudo();
+            }
+        });
+
+        painel.add(topo, BorderLayout.NORTH);
+        painel.add(new JScrollPane(txtAreaPergunta), BorderLayout.CENTER);
+        painel.add(rodape, BorderLayout.SOUTH);
+        return painel;
+    }
+
+    private void exibirQuestaoAtual() {
+        Questao q = partidaAtual.getQuestoes().get(indiceQuestaoAtual);
+        lblStatusQuiz.setText("Questão " + (indiceQuestaoAtual + 1) + " de " + partidaAtual.getQuestoes().size()
+                + " | Pontos atuais: " + partidaAtual.obterPontos());
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(q.getEnunciado()).append("\n");
+        sb.append("(Vale ").append(q.calcularPontuacao()).append(" pontos)\n\n");
+
+        if (q instanceof QuestaoMultiplaEscolha me) {
+            sb.append("A) ").append(me.getAlternativaA()).append("\n");
+            sb.append("B) ").append(me.getAlternativaB()).append("\n");
+            sb.append("C) ").append(me.getAlternativaC()).append("\n");
+        } else {
+            sb.append("Digite V (Verdadeiro) ou F (Falso)");
+        }
+        txtAreaPergunta.setText(sb.toString());
     }
 }
