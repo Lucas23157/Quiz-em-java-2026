@@ -34,6 +34,15 @@ public class TelaPrincipalQuiz extends JFrame {
     private DefaultTableModel modelRanking;
     private JTable tblRanking;
 
+    // Componentes Aba Jogar Quiz
+    private JComboBox<Jogador> cbJogadorQuiz;
+    private JTextArea txtAreaPergunta;
+    private JTextField txtRespostaQuiz;
+    private JLabel lblStatusQuiz;
+    private JButton btnResponderQuiz;
+    private Partida partidaAtual;
+    private int indiceQuestaoAtual = 0;
+
     public TelaPrincipalQuiz() {
         setTitle("Sistema de Quiz com Ranking - POO 2026");
         setSize(900, 620);
